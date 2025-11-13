@@ -1,22 +1,41 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"os"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/odundlaw/go-ecommerce/internal/env"
 )
 
+var databaseURL = env.GetString("DATABASE_URL", "")
+
 func main() {
+	ctx := context.Background()
+
 	cfg := Config{
 		addr: ":8080",
-		db:   DBConfig{},
-	}
-
-	api := Application{
-		config: cfg,
+		db: DBConfig{
+			dsn: databaseURL,
+		},
 	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
+
+	conn, err := pgx.Connect(ctx, cfg.db.dsn)
+	if err != nil {
+		panic(err)
+	}
+	defer conn.Close(ctx)
+
+	logger.Info("connected to database", "dsn", cfg.db.dsn)
+
+	api := Application{
+		config: cfg,
+		conn:   conn,
+	}
 
 	if err := api.run(api.mount()); err != nil {
 		slog.Error("server has failed to start", "error", err)

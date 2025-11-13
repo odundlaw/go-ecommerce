@@ -7,6 +7,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5"
+	repo "github.com/odundlaw/go-ecommerce/internal/adapters/postgresql/sqlc"
 	"github.com/odundlaw/go-ecommerce/internal/products"
 )
 
@@ -28,7 +30,7 @@ func (app *Application) mount() http.Handler {
 		w.Write([]byte("all is good"))
 	})
 
-	productService := products.NewService()
+	productService := products.NewService(repo.New(app.conn))
 	productHandler := products.NewHandler(productService)
 	r.Get("/products", productHandler.ListProducts)
 
@@ -51,6 +53,7 @@ func (app *Application) run(h http.Handler) error {
 
 type Application struct {
 	config Config
+	conn   *pgx.Conn
 }
 
 type Config struct {
