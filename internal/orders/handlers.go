@@ -30,6 +30,12 @@ func (h *handler) PlaceOrders(w http.ResponseWriter, r *http.Request) {
 	createdOrder, err := h.service.PlaceOrder(r.Context(), tempOrder)
 	if err != nil {
 		log.Println(err)
+
+		if err == ErrorProductNotFound {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
