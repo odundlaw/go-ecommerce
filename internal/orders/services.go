@@ -22,11 +22,11 @@ func NewService(repo repo.Queries, db *pgx.Conn) *svc {
 
 func (s *svc) PlaceOrder(ctx context.Context, tempOrder createOrderItems) (repo.Order, error) {
 	if tempOrder.CustomerID == 0 {
-		return repo.Order{}, fmt.Errorf("customer with CustomerID: %d does not exist", tempOrder.CustomerID)
+		return repo.Order{}, ErrorNoCustomerFound
 	}
 
 	if len(tempOrder.Items) == 0 {
-		return repo.Order{}, fmt.Errorf("there should be at least one order item")
+		return repo.Order{}, ErrorOrderItems
 	}
 
 	var pIDS []int64
@@ -45,17 +45,17 @@ func (s *svc) PlaceOrder(ctx context.Context, tempOrder createOrderItems) (repo.
 	qtx := s.repo.WithTx(tx)
 
 	if len(pIDS) < 1 {
-		return repo.Order{}, nil
+		return repo.Order{}, ErrorOrderItems
 	}
 
 	order, err := qtx.CreateOrder(ctx, int64(tempOrder.CustomerID))
 	if err != nil {
-		return repo.Order{}, nil
+		return repo.Order{}, err
 	}
 
 	products, err := qtx.FindProductsByID(ctx, pIDS)
 	if err != nil {
-		return repo.Order{}, nil
+		return repo.Order{}, err
 	}
 
 	if len(products) != len(pIDS) {
@@ -71,17 +71,17 @@ func (s *svc) PlaceOrder(ctx context.Context, tempOrder createOrderItems) (repo.
 			}
 		}
 
-		return repo.Order{}, nil
+		return repo.Order{}, ErrorProductNotFound
 	}
 
 	for _, p := range products {
 		item, found := orderItemMap[p.ID]
 		if !found {
-			return repo.Order{}, nil
+			return repo.Order{}, ErrorProductNotFound
 		}
 
 		if p.Quantity < item.Quantity {
-			return repo.Order{}, nil
+			return repo.Order{}, ErrorProductOutOfStock
 		}
 
 		_, err := qtx.CreateOrderItems(ctx, repo.CreateOrderItemsParams{
@@ -91,7 +91,7 @@ func (s *svc) PlaceOrder(ctx context.Context, tempOrder createOrderItems) (repo.
 			PriceCents: p.PriceInCenters,
 		})
 		if err != nil {
-			return repo.Order{}, nil
+			return repo.Order{}, err
 		}
 
 	}
