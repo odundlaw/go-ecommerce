@@ -9,6 +9,47 @@ import (
 	"context"
 )
 
+const createOrder = `-- name: CreateOrder :one
+INSERT INTO orders(customer_id) VALUES($1) RETURNING id, customer_id, created_at
+`
+
+func (q *Queries) CreateOrder(ctx context.Context, customerID int64) (Order, error) {
+	row := q.db.QueryRow(ctx, createOrder, customerID)
+	var i Order
+	err := row.Scan(&i.ID, &i.CustomerID, &i.CreatedAt)
+	return i, err
+}
+
+const createOrderItems = `-- name: CreateOrderItems :one
+INSERT INTO order_items(order_id, product_id, quantity, price_cents)
+VALUES ($1, $2, $3, $4) RETURNING id, order_id, product_id, quantity, price_cents
+`
+
+type CreateOrderItemsParams struct {
+	OrderID    int64 `json:"order_id"`
+	ProductID  int64 `json:"product_id"`
+	Quantity   int32 `json:"quantity"`
+	PriceCents int32 `json:"price_cents"`
+}
+
+func (q *Queries) CreateOrderItems(ctx context.Context, arg CreateOrderItemsParams) (OrderItem, error) {
+	row := q.db.QueryRow(ctx, createOrderItems,
+		arg.OrderID,
+		arg.ProductID,
+		arg.Quantity,
+		arg.PriceCents,
+	)
+	var i OrderItem
+	err := row.Scan(
+		&i.ID,
+		&i.OrderID,
+		&i.ProductID,
+		&i.Quantity,
+		&i.PriceCents,
+	)
+	return i, err
+}
+
 const findProductByID = `-- name: FindProductByID :one
 SELECT id, name, price_in_centers, quantity, created_at FROM products WHERE id = $1
 `
@@ -24,6 +65,36 @@ func (q *Queries) FindProductByID(ctx context.Context, id int64) (Product, error
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const findProductsByID = `-- name: FindProductsByID :many
+SELECT id, name, price_in_centers, quantity, created_at FROM products WHERE id = ANY($1::bigint[])
+`
+
+func (q *Queries) FindProductsByID(ctx context.Context, dollar_1 []int64) ([]Product, error) {
+	rows, err := q.db.Query(ctx, findProductsByID, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Product
+	for rows.Next() {
+		var i Product
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.PriceInCenters,
+			&i.Quantity,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listProducts = `-- name: ListProducts :many

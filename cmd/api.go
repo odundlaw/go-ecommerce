@@ -32,7 +32,10 @@ func (app *Application) mount() http.Handler {
 
 	productService := products.NewService(repo.New(app.conn))
 	productHandler := products.NewHandler(productService)
-	r.Get("/products", productHandler.ListProducts)
+	r.Route("/products", func(r chi.Router) {
+		r.Get("/", productHandler.ListProducts)
+		r.Get("/{productID}", productHandler.GetProductByID)
+	})
 
 	return r
 }
