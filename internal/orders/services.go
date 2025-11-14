@@ -2,7 +2,6 @@ package orders
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	repo "github.com/odundlaw/go-ecommerce/internal/adapters/postgresql/sqlc"
@@ -30,7 +29,7 @@ func (s *svc) PlaceOrder(ctx context.Context, tempOrder createOrderItems) (repo.
 	}
 
 	var pIDS []int64
-	var orderItemMap map[int64]orderItems
+	orderItemMap := make(map[int64]orderItems)
 	for _, items := range tempOrder.Items {
 		pIDS = append(pIDS, items.ProductID)
 		orderItemMap[items.ProductID] = items
@@ -67,7 +66,7 @@ func (s *svc) PlaceOrder(ctx context.Context, tempOrder createOrderItems) (repo.
 		var missing []int64
 		for _, id := range pIDS {
 			if !found[id] {
-				missing = append(missing, id)
+				_ = append(missing, id)
 			}
 		}
 

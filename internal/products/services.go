@@ -12,17 +12,17 @@ type Service interface {
 }
 
 type svc struct {
-	repo repo.Querier
+	repo *repo.Queries
 }
 
-func NewService(repo repo.Querier) Service {
-	return &svc{repo}
+func NewService(repo *repo.Queries) Service {
+	return &svc{repo: repo}
 }
 
 func (s *svc) ListProducts(ctx context.Context) ([]repo.Product, error) {
-	return repo.Querier.ListProducts(s.repo, ctx)
+	return s.repo.ListProducts(ctx)
 }
 
 func (s *svc) GetProductByID(ctx context.Context, ID int64) (repo.Product, error) {
-	return repo.Querier.FindProductByID(s.repo, ctx, ID)
+	return s.repo.FindProductByID(ctx, ID)
 }
